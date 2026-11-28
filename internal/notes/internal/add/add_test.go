@@ -3,6 +3,7 @@ package add_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -46,6 +47,27 @@ func TestAddRefusesAnInvalidTitleWithoutSaving(t *testing.T) {
 	_, err := add.New(store, fixedClock).Run(context.Background(), add.Args{Title: "  "})
 	if !errors.Is(err, domain.ErrEmptyTitle) {
 		t.Fatalf("err = %v, want ErrEmptyTitle", err)
+	}
+	if len(store.saved) != 0 {
+		t.Errorf("saved %d notes", len(store.saved))
+	}
+}
+
+func TestAddSavesTheNoteWithItsTags(t *testing.T) {
+	store := &memStore{}
+	if _, err := add.New(store, fixedClock).Run(context.Background(), add.Args{Title: "Groceries", Tags: []string{"Food", " home ", "food"}}); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.saved) != 1 || !slices.Equal(store.saved[0].Tags, []domain.Tag{"food", "home"}) {
+		t.Errorf("saved %+v, want the tags food and home", store.saved)
+	}
+}
+
+func TestAddRefusesAnInvalidTagWithoutSaving(t *testing.T) {
+	store := &memStore{}
+	_, err := add.New(store, fixedClock).Run(context.Background(), add.Args{Title: "Groceries", Tags: []string{"food", " "}})
+	if !errors.Is(err, domain.ErrEmptyTag) {
+		t.Fatalf("err = %v, want ErrEmptyTag", err)
 	}
 	if len(store.saved) != 0 {
 		t.Errorf("saved %d notes", len(store.saved))

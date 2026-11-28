@@ -2,6 +2,8 @@ package domain_test
 
 import (
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -103,6 +105,95 @@ func TestEveryNewNoteHasAnIDThatParses(t *testing.T) {
 			t.Fatalf("New(%q) made id %q: %v", title, n.ID, err)
 		}
 	})
+}
+
+func TestParseTag(t *testing.T) {
+	t.Run("trims the spaces around it and keeps it in lowercase", func(t *testing.T) {
+		if got, err := domain.ParseTag("  Home Office "); err != nil || got != "home office" {
+			t.Fatalf("ParseTag = %q, %v; want %q, nil", got, err, "home office")
+		}
+	})
+	t.Run("refuses a blank tag", func(t *testing.T) {
+		if _, err := domain.ParseTag(" \t "); !errors.Is(err, domain.ErrEmptyTag) {
+			t.Fatalf("err = %v, want ErrEmptyTag", err)
+		}
+	})
+	t.Run("accepts a tag of exactly the limit", func(t *testing.T) {
+		limit := strings.Repeat("é", domain.MaxTagRunes)
+		if got, err := domain.ParseTag(limit); err != nil || string(got) != limit {
+			t.Fatalf("ParseTag = %q, %v; want the tag, nil", got, err)
+		}
+	})
+	t.Run("refuses a tag over the limit, counted in characters", func(t *testing.T) {
+		_, err := domain.ParseTag(strings.Repeat("é", domain.MaxTagRunes+1))
+		if err == nil || !strings.Contains(err.Error(), "has 31 characters, the limit is 30") {
+			t.Fatalf("err = %v, want the count and the limit", err)
+		}
+	})
+}
+
+func TestParseTags(t *testing.T) {
+	t.Run("keeps each tag once, in the order given", func(t *testing.T) {
+		got, err := domain.ParseTags([]string{"Food", "home", "food", "HOME"})
+		if err != nil || !slices.Equal(got, []domain.Tag{"food", "home"}) {
+			t.Fatalf("ParseTags = %q, %v; want [food home], nil", got, err)
+		}
+	})
+	t.Run("gives no tags for none", func(t *testing.T) {
+		if got, err := domain.ParseTags(nil); err != nil || len(got) != 0 {
+			t.Fatalf("ParseTags(nil) = %q, %v; want none, nil", got, err)
+		}
+	})
+	t.Run("refuses a tag that doesn't parse", func(t *testing.T) {
+		if _, err := domain.ParseTags([]string{"food", " "}); !errors.Is(err, domain.ErrEmptyTag) {
+			t.Fatalf("err = %v, want ErrEmptyTag", err)
+		}
+	})
+	t.Run("accepts exactly the limit of tags", func(t *testing.T) {
+		if got, err := domain.ParseTags(distinct(domain.MaxTags)); err != nil || len(got) != domain.MaxTags {
+			t.Fatalf("ParseTags = %d tags, %v; want %d, nil", len(got), err, domain.MaxTags)
+		}
+	})
+	t.Run("refuses more tags than the limit", func(t *testing.T) {
+		_, err := domain.ParseTags(distinct(domain.MaxTags + 1))
+		if err == nil || !strings.Contains(err.Error(), "a note has at most 10 tags, this one has 11") {
+			t.Fatalf("err = %v, want the limit and the count", err)
+		}
+	})
+	t.Run("counts a tag given twice once", func(t *testing.T) {
+		if _, err := domain.ParseTags(append(distinct(domain.MaxTags), "tag-1")); err != nil {
+			t.Fatalf("err = %v, want the repeated tag counted once", err)
+		}
+	})
+}
+
+func distinct(n int) []string {
+	tags := make([]string, n)
+	for i := range tags {
+		tags[i] = fmt.Sprintf("tag-%d", i+1)
+	}
+	return tags
+}
+
+func TestEveryParsedTagParsesBackToItself(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		s := rapid.String().Draw(t, "tag")
+		tag, err := domain.ParseTag(s)
+		if err != nil {
+			return
+		}
+		again, err := domain.ParseTag(string(tag))
+		if err != nil || again != tag {
+			t.Fatalf("ParseTag(%q) = %q, which parses back to %q, %v", s, tag, again, err)
+		}
+	})
+}
+
+func TestANoteHasOnlyItsTags(t *testing.T) {
+	n := domain.Note{Tags: []domain.Tag{"food", "home"}}
+	if !n.Has("home") || n.Has("admin") {
+		t.Errorf("Has(home) = %v, Has(admin) = %v; want true, false", n.Has("home"), n.Has("admin"))
+	}
 }
 
 func FuzzParseTitle(f *testing.F) {

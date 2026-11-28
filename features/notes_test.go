@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -71,6 +72,73 @@ func steps(sc *godog.ScenarioContext, bin string) {
 	sc.Step(`^it exits with code (\d+)$`, w.exitsWith)
 	sc.Step(`^an agent adds the note "([^"]*)"$`, w.agentAdds)
 	sc.Step(`^the agent's list shows the note "([^"]*)"$`, w.agentListShows)
+	sc.Step(`^I add the note "([^"]*)" tagged ("[^"]*"(?: and "[^"]*")*)$`, w.addTagged)
+	sc.Step(`^I add a note with a tag (\d+) characters long$`, w.addLongTag)
+	sc.Step(`^I add a note with (\d+) tags$`, w.addManyTags)
+	sc.Step(`^the notes tagged "([^"]*)" are only "([^"]*)"$`, w.onlyTagged)
+	sc.Step(`^the list shows the note "([^"]*)" tagged "([^"]*)"$`, w.listShowsTagged)
+}
+
+var quotedTag = regexp.MustCompile(`"([^"]*)"`)
+
+// WHY: one step takes a note's tags however many the scenario names
+// ("food" and "home"), each given to its own --tags flag.
+func (w *world) addTagged(ctx context.Context, title, tags string) error {
+	args := []string{"add-note", "--title=" + title}
+	for _, m := range quotedTag.FindAllStringSubmatch(tags, -1) {
+		args = append(args, "--tags="+m[1])
+	}
+	return w.run(ctx, args...)
+}
+
+func (w *world) addLongTag(ctx context.Context, n int) error {
+	return w.run(ctx, "add-note", "--title=Groceries", "--tags="+strings.Repeat("x", n))
+}
+
+func (w *world) addManyTags(ctx context.Context, n int) error {
+	tags := make([]string, n)
+	for i := range tags {
+		tags[i] = fmt.Sprintf("tag-%d", i+1)
+	}
+	return w.run(ctx, "add-note", "--title=Groceries", "--tags="+strings.Join(tags, ","))
+}
+
+func (w *world) onlyTagged(ctx context.Context, tag, title string) error {
+	if err := w.run(ctx, "list-notes", "--tag="+tag); err != nil {
+		return err
+	}
+	notes, err := listed([]byte(w.last.stdout))
+	if err != nil {
+		return err
+	}
+	titles := make([]string, 0, len(notes))
+	for _, n := range notes {
+		titles = append(titles, n.Title)
+	}
+	if !slices.Equal(titles, []string{title}) {
+		return fmt.Errorf("the notes tagged %q are %q, not only %q", tag, titles, title)
+	}
+	return nil
+}
+
+func (w *world) listShowsTagged(ctx context.Context, title, tag string) error {
+	if err := w.run(ctx, "list-notes"); err != nil {
+		return err
+	}
+	notes, err := listed([]byte(w.last.stdout))
+	if err != nil {
+		return err
+	}
+	for _, n := range notes {
+		if n.Title != title {
+			continue
+		}
+		if !slices.Equal(n.Tags, []string{tag}) {
+			return fmt.Errorf("the list shows the note %q tagged %q, not %q", title, n.Tags, tag)
+		}
+		return nil
+	}
+	return fmt.Errorf("the list doesn't show the note %q", title)
 }
 
 func (w *world) addNote(ctx context.Context, title, body string) error {
@@ -145,17 +213,28 @@ func (w *world) call(ctx context.Context, tool string, args map[string]any) ([]b
 	return json.Marshal(res.StructuredContent)
 }
 
-func listHas(data []byte, title string) error {
+type listedNote struct {
+	Title string   `json:"title"`
+	Tags  []string `json:"tags"`
+}
+
+func listed(data []byte) ([]listedNote, error) {
 	var got struct {
-		Notes []struct {
-			Title string `json:"title"`
-		} `json:"notes"`
+		Notes []listedNote `json:"notes"`
 	}
 	if err := json.Unmarshal(data, &got); err != nil {
-		return fmt.Errorf("the list %q: %w", data, err)
+		return nil, fmt.Errorf("the list %q: %w", data, err)
+	}
+	return got.Notes, nil
+}
+
+func listHas(data []byte, title string) error {
+	notes, err := listed(data)
+	if err != nil {
+		return err
 	}
 	var titles []string
-	for _, n := range got.Notes {
+	for _, n := range notes {
 		titles = append(titles, n.Title)
 	}
 	if !slices.Contains(titles, title) {
