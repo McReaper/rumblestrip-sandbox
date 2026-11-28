@@ -20,6 +20,7 @@ type record struct {
 	ID      string    `json:"id"`
 	Title   string    `json:"title"`
 	Body    string    `json:"body"`
+	Tags    []string  `json:"tags,omitempty"`
 	Created time.Time `json:"created"`
 }
 
@@ -43,7 +44,11 @@ func (s *FileStore) Close() error {
 }
 
 func (s *FileStore) Save(_ context.Context, n domain.Note) error {
-	data, err := json.Marshal(record{ID: string(n.ID), Title: string(n.Title), Body: n.Body, Created: n.Created})
+	tags := make([]string, 0, len(n.Tags))
+	for _, t := range n.Tags {
+		tags = append(tags, string(t))
+	}
+	data, err := json.Marshal(record{ID: string(n.ID), Title: string(n.Title), Body: n.Body, Tags: tags, Created: n.Created})
 	if err != nil {
 		return fmt.Errorf("encode note %s: %w", n.ID, err)
 	}
@@ -62,7 +67,9 @@ func (s *FileStore) Save(_ context.Context, n domain.Note) error {
 	return nil
 }
 
-func (s *FileStore) Newest(_ context.Context, limit int) ([]domain.Note, error) {
+// WHY: the limit counts the notes of the tag, so the notes are filtered
+// before they are cut.
+func (s *FileStore) Newest(_ context.Context, limit int, tag *domain.Tag) ([]domain.Note, error) {
 	names, err := fs.Glob(s.root.FS(), "*"+ext)
 	if err != nil {
 		return nil, fmt.Errorf("list the notes: %w", err)
@@ -73,7 +80,9 @@ func (s *FileStore) Newest(_ context.Context, limit int) ([]domain.Note, error) 
 		if err != nil {
 			return nil, err
 		}
-		notes = append(notes, n)
+		if tag == nil || n.Has(*tag) {
+			notes = append(notes, n)
+		}
 	}
 	slices.SortFunc(notes, func(a, b domain.Note) int {
 		if c := b.Created.Compare(a.Created); c != 0 {
@@ -101,5 +110,9 @@ func (s *FileStore) read(name string) (domain.Note, error) {
 	if err != nil {
 		return domain.Note{}, fmt.Errorf("decode %s: %w", name, err)
 	}
-	return domain.Note{ID: id, Title: title, Body: r.Body, Created: r.Created}, nil
+	tags, err := domain.ParseTags(r.Tags)
+	if err != nil {
+		return domain.Note{}, fmt.Errorf("decode %s: %w", name, err)
+	}
+	return domain.Note{ID: id, Title: title, Body: r.Body, Tags: tags, Created: r.Created}, nil
 }

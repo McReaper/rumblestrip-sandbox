@@ -11,13 +11,14 @@ import (
 )
 
 type memStore struct {
-	notes []domain.Note
-	asked int
-	err   error
+	notes    []domain.Note
+	asked    int
+	askedTag *domain.Tag
+	err      error
 }
 
-func (s *memStore) Newest(_ context.Context, limit int) ([]domain.Note, error) {
-	s.asked = limit
+func (s *memStore) Newest(_ context.Context, limit int, tag *domain.Tag) ([]domain.Note, error) {
+	s.asked, s.askedTag = limit, tag
 	return s.notes[:min(limit, len(s.notes))], s.err
 }
 
@@ -53,13 +54,46 @@ func TestListRefusesALimitOutOfRange(t *testing.T) {
 	}
 }
 
-func TestListReturnsIDsAndTitles(t *testing.T) {
-	store := &memStore{notes: []domain.Note{{ID: "a-1", Title: "A", Body: "not listed"}, {ID: "b-2", Title: "B"}}}
+func TestListAsksTheStoreForTheTagGiven(t *testing.T) {
+	cases := []struct {
+		name string
+		tag  *string
+		want *domain.Tag
+	}{
+		{"every note when none is given", nil, nil},
+		{"the tag given, trimmed and in lowercase", new(" Food "), new(domain.Tag("food"))},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			store := &memStore{}
+			if _, err := list.New(store).Run(context.Background(), list.Args{Tag: c.tag}); err != nil {
+				t.Fatal(err)
+			}
+			if diff := cmp.Diff(c.want, store.askedTag); diff != "" {
+				t.Errorf("the tag asked of the store (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestListRefusesABlankTagWithoutAskingTheStore(t *testing.T) {
+	store := &memStore{}
+	_, err := list.New(store).Run(context.Background(), list.Args{Tag: new(" ")})
+	if !errors.Is(err, domain.ErrEmptyTag) {
+		t.Fatalf("err = %v, want ErrEmptyTag", err)
+	}
+	if store.asked != 0 {
+		t.Errorf("asked the store for %d notes, want it not asked", store.asked)
+	}
+}
+
+func TestListReturnsIDsTitlesAndTags(t *testing.T) {
+	store := &memStore{notes: []domain.Note{{ID: "a-1", Title: "A", Body: "not listed", Tags: []domain.Tag{"food", "home"}}, {ID: "b-2", Title: "B"}}}
 	out, err := list.New(store).Run(context.Background(), list.Args{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := list.Out{Notes: []list.Item{{ID: "a-1", Title: "A"}, {ID: "b-2", Title: "B"}}}
+	want := list.Out{Notes: []list.Item{{ID: "a-1", Title: "A", Tags: []string{"food", "home"}}, {ID: "b-2", Title: "B", Tags: []string{}}}}
 	if diff := cmp.Diff(want, out); diff != "" {
 		t.Errorf("Run (-want +got):\n%s", diff)
 	}

@@ -94,7 +94,7 @@ func TestAnAddedNoteIsListedAndJournaled(t *testing.T) {
 	if err != nil || listed.IsError {
 		t.Fatalf("list_notes = %+v, %v", listed, err)
 	}
-	want := map[string]any{"notes": []any{map[string]any{"id": "buy-milk-20261030t220509", "title": "Buy milk"}}}
+	want := map[string]any{"notes": []any{map[string]any{"id": "buy-milk-20261030t220509", "title": "Buy milk", "tags": []any{}}}}
 	if diff := cmp.Diff(want, listed.StructuredContent); diff != "" {
 		t.Errorf("list_notes (-want +got):\n%s", diff)
 	}
@@ -104,6 +104,25 @@ func TestAnAddedNoteIsListedAndJournaled(t *testing.T) {
 	}
 	if got := string(data); got != `{"time":"2026-10-30T22:05:09Z","op":"add_note","args":{"title":"Buy milk"}}`+"\n" {
 		t.Errorf("journal = %q, want add_note alone: list_notes only reads", got)
+	}
+}
+
+func TestTheListOfATagHasOnlyTheNotesWithIt(t *testing.T) {
+	cs := session(t, t.TempDir())
+	ctx := context.Background()
+	for title, tags := range map[string][]any{"Buy milk": {"Food", "home"}, "Taxes": {"admin"}} {
+		added, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "add_note", Arguments: map[string]any{"title": title, "tags": tags}})
+		if err != nil || added.IsError {
+			t.Fatalf("add_note %q = %+v, %v", title, added, err)
+		}
+	}
+	listed, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "list_notes", Arguments: map[string]any{"tag": "FOOD"}})
+	if err != nil || listed.IsError {
+		t.Fatalf("list_notes = %+v, %v", listed, err)
+	}
+	want := map[string]any{"notes": []any{map[string]any{"id": "buy-milk-20261030t220509", "title": "Buy milk", "tags": []any{"food", "home"}}}}
+	if diff := cmp.Diff(want, listed.StructuredContent); diff != "" {
+		t.Errorf("list_notes (-want +got):\n%s", diff)
 	}
 }
 
