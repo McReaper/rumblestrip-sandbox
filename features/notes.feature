@@ -26,3 +26,39 @@ Feature: Notes
   Scenario: A text over 1000 characters is refused
     When I add a note whose text is 1001 characters long
     Then it is refused with "the limit is 1000"
+
+  @wip
+  Scenario: The notes of a tag are the ones added with it
+    When I add the note "Groceries" tagged "food"
+    And I add the note "Taxes" tagged "admin"
+    Then the notes tagged "food" are only "Groceries"
+
+  @wip
+  Scenario: A note can have several tags
+    When I add the note "Groceries" tagged "food" and "home"
+    Then the notes tagged "home" are only "Groceries"
+
+  @wip
+  Scenario: The list shows each note's tags
+    When I add the note "Groceries" tagged "food"
+    Then the list shows the note "Groceries" tagged "food"
+
+  @wip
+  Scenario: Tags that differ only by case are one tag
+    When I add the note "Groceries" tagged "Food" and "food"
+    Then the list shows the note "Groceries" tagged "food"
+
+  @wip
+  Scenario: A blank tag is refused
+    When I add the note "Groceries" tagged " "
+    Then it is refused with "the tag is empty"
+
+  @wip
+  Scenario: A tag over 30 characters is refused
+    When I add a note with a tag 31 characters long
+    Then it is refused with "the limit is 30"
+
+  @wip
+  Scenario: A note with more than 10 tags is refused
+    When I add a note with 11 tags
+    Then it is refused with "at most 10 tags"
