@@ -3,6 +3,7 @@ package add_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -57,5 +58,26 @@ func TestAddReportsTheStoreFailure(t *testing.T) {
 	_, err := add.New(&memStore{err: boom}, fixedClock).Run(context.Background(), add.Args{Title: "x"})
 	if !errors.Is(err, boom) {
 		t.Fatalf("err = %v, want it to wrap %v", err, boom)
+	}
+}
+
+func TestAddSavesTheNoteWithItsTags(t *testing.T) {
+	store := &memStore{}
+	if _, err := add.New(store, fixedClock).Run(context.Background(), add.Args{Title: "Groceries", Tags: []string{"Food", "home", "food"}}); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.saved) != 1 || !slices.Equal(store.saved[0].Tags, []domain.Tag{"food", "home"}) {
+		t.Errorf("saved %+v, want the tags food and home", store.saved)
+	}
+}
+
+func TestAddRefusesABadTagWithoutSaving(t *testing.T) {
+	store := &memStore{}
+	_, err := add.New(store, fixedClock).Run(context.Background(), add.Args{Title: "Groceries", Tags: []string{" "}})
+	if !errors.Is(err, domain.ErrEmptyTag) {
+		t.Fatalf("err = %v, want ErrEmptyTag", err)
+	}
+	if len(store.saved) != 0 {
+		t.Errorf("saved %d notes", len(store.saved))
 	}
 }
