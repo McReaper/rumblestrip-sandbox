@@ -40,7 +40,7 @@ func TestFileStoreReturnsTheNewestFirstUpToTheLimit(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	got, err := s.Newest(ctx, 2)
+	got, err := s.Newest(ctx, 2, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestFileStoreRefusesARecordWithABadID(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "x.json"), []byte(bad), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Newest(context.Background(), 10); !errors.Is(err, domain.ErrBadID) {
+	if _, err := s.Newest(context.Background(), 10, nil); !errors.Is(err, domain.ErrBadID) {
 		t.Fatalf("Newest err = %v, want ErrBadID", err)
 	}
 }
@@ -79,8 +79,82 @@ func TestFileStoreNeverOverwritesANote(t *testing.T) {
 	if err := s.Save(ctx, note("same", 1)); err == nil || !strings.Contains(err.Error(), "already exists") {
 		t.Fatalf("the second save of the same id: err = %v, want it to say the note already exists", err)
 	}
-	got, err := s.Newest(ctx, 10)
+	got, err := s.Newest(ctx, 10, nil)
 	if err != nil || len(got) != 1 || got[0].Body != "body of same" {
 		t.Fatalf("Newest = %+v, %v", got, err)
+	}
+}
+
+func tagged(n domain.Note, tags ...domain.Tag) domain.Note {
+	n.Tags = tags
+	return n
+}
+
+func TestFileStoreKeepsTheTagsAndReturnsOnlyTheNotesOfATag(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	at := time.Date(2026, 10, 30, 22, 0, 0, 0, time.UTC)
+	groceries := tagged(domain.New("Groceries", "", at), "food", "home")
+	taxes := tagged(domain.New("Taxes", "", at.Add(time.Minute)), "admin")
+	plain := domain.New("Plain", "", at.Add(2*time.Minute))
+	for _, n := range []domain.Note{groceries, taxes, plain} {
+		if err := s.Save(ctx, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	home := domain.Tag("home")
+	got, err := s.Newest(ctx, 10, &home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := cmp.Diff([]domain.Note{groceries}, got); diff != "" {
+		t.Errorf("Newest tagged home (-want +got):\n%s", diff)
+	}
+	all, err := s.Newest(ctx, 10, nil)
+	if err != nil || len(all) != 3 {
+		t.Fatalf("Newest with no tag = %d notes, %v; want 3", len(all), err)
+	}
+}
+
+// WHY: the limit counts the notes of the tag, not every note: filtering
+// after it would hide the older notes of a tag behind newer untagged ones.
+func TestFileStoreAppliesTheLimitToTheNotesOfTheTag(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	at := time.Date(2026, 10, 30, 22, 0, 0, 0, time.UTC)
+	old := tagged(domain.New("Old", "", at), "food")
+	if err := s.Save(ctx, old); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Save(ctx, domain.New("Newer", "", at.Add(time.Minute))); err != nil {
+		t.Fatal(err)
+	}
+	food := domain.Tag("food")
+	got, err := s.Newest(ctx, 1, &food)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := cmp.Diff([]domain.Note{old}, got); diff != "" {
+		t.Errorf("Newest(1) tagged food (-want +got):\n%s", diff)
+	}
+}
+
+func TestFileStoreRefusesARecordWithABadTag(t *testing.T) {
+	dir := t.TempDir()
+	s, err := infra.OpenFileStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := s.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	bad := `{"id":"fine-1","title":"Fine","body":"","tags":[" "],"created":"2026-10-30T22:00:00Z"}`
+	if err := os.WriteFile(filepath.Join(dir, "fine-1.json"), []byte(bad), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Newest(context.Background(), 10, nil); !errors.Is(err, domain.ErrEmptyTag) {
+		t.Fatalf("Newest err = %v, want ErrEmptyTag", err)
 	}
 }

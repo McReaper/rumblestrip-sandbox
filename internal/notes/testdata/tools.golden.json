@@ -6,12 +6,16 @@
       "openWorldHint": false,
       "readOnlyHint": false
     },
-    "description": "Adds a note and returns its id. Never overwrites: a second note with the same title in the same second is refused.",
+    "description": "Adds a note, with its tags if given, and returns its id. Never overwrites: a second note with the same title in the same second is refused. Refuses a blank tag, a tag over 30 characters and more than 10 tags.",
     "inputSchema": {
       "additionalProperties": false,
       "examples": [
         {
           "body": "eggs, milk, bread",
+          "tags": [
+            "food",
+            "home"
+          ],
           "title": "Groceries"
         }
       ],
@@ -19,6 +23,16 @@
         "body": {
           "description": "the note's text",
           "type": "string"
+        },
+        "tags": {
+          "description": "the note's tags, at most 10, each at most 30 characters; tags that differ only by case are one tag, kept in lowercase",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
         },
         "title": {
           "description": "the note's title, at most 80 characters",
@@ -50,12 +64,13 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Lists the newest notes, their ids and titles.",
+    "description": "Lists the newest notes, their ids, titles and tags; with a tag, only the notes that have it.",
     "inputSchema": {
       "additionalProperties": false,
       "examples": [
         {
-          "limit": 5
+          "limit": 5,
+          "tag": "food"
         }
       ],
       "properties": {
@@ -64,6 +79,13 @@
           "type": [
             "null",
             "integer"
+          ]
+        },
+        "tag": {
+          "description": "only the notes with this tag, whatever its case; every note if not given",
+          "type": [
+            "null",
+            "string"
           ]
         }
       },
@@ -79,6 +101,15 @@
             "properties": {
               "id": {
                 "type": "string"
+              },
+              "tags": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
               },
               "title": {
                 "type": "string"
