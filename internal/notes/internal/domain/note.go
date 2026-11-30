@@ -19,6 +19,7 @@ var (
 	ErrEmptyTitle    = errors.New("the title is empty")
 	ErrNoSlugInTitle = errors.New("the title has no letter or digit to name the note by")
 	ErrBadID         = errors.New("a note id is lowercase letters and digits joined by single hyphens")
+	ErrNoNote        = errors.New("no note")
 )
 
 var idShape = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
@@ -35,11 +36,12 @@ func ParseNoteID(s string) (NoteID, error) {
 type Title string
 
 type Note struct {
-	ID      NoteID
-	Title   Title
-	Body    string
-	Tags    []Tag
-	Created time.Time
+	ID       NoteID
+	Title    Title
+	Body     string
+	Tags     []Tag
+	Created  time.Time
+	Archived bool
 }
 
 func ParseTitle(s string) (Title, error) {

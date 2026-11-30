@@ -56,26 +56,22 @@ Feature: Notes
     When I add a note with 11 tags
     Then it is refused with "at most 10 tags"
 
-  @wip
   Scenario: An archived note leaves the list
     Given the note "Groceries"
     And the note "Taxes"
     When I archive the note "Groceries"
     Then the list shows only "Taxes"
 
-  @wip
   Scenario: An archived note leaves the notes of its tag
     When I add the note "Groceries" tagged "food"
     And I add the note "Recipes" tagged "food"
     And I archive the note "Groceries"
     Then the notes tagged "food" are only "Recipes"
 
-  @wip
   Scenario: Archiving a note that doesn't exist is refused
     When I archive the note with the id "groceries-20260101t000000"
     Then it is refused with "no note groceries-20260101t000000"
 
-  @wip
   Scenario: Archiving with a malformed id is refused
     When I archive the note with the id "Groceries!"
     Then it is refused with "a note id is lowercase letters and digits joined by single hyphens"

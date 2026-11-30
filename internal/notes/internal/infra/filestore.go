@@ -17,11 +17,12 @@ import (
 const ext = ".json"
 
 type record struct {
-	ID      string    `json:"id"`
-	Title   string    `json:"title"`
-	Body    string    `json:"body"`
-	Tags    []string  `json:"tags,omitempty"`
-	Created time.Time `json:"created"`
+	ID       string    `json:"id"`
+	Title    string    `json:"title"`
+	Body     string    `json:"body"`
+	Tags     []string  `json:"tags,omitempty"`
+	Created  time.Time `json:"created"`
+	Archived bool      `json:"archived,omitempty"`
 }
 
 type FileStore struct {
@@ -43,14 +44,22 @@ func (s *FileStore) Close() error {
 	return s.root.Close()
 }
 
-func (s *FileStore) Save(_ context.Context, n domain.Note) error {
-	r := record{ID: string(n.ID), Title: string(n.Title), Body: n.Body, Created: n.Created}
+func encode(n domain.Note) ([]byte, error) {
+	r := record{ID: string(n.ID), Title: string(n.Title), Body: n.Body, Created: n.Created, Archived: n.Archived}
 	for _, t := range n.Tags {
 		r.Tags = append(r.Tags, string(t))
 	}
 	data, err := json.Marshal(r)
 	if err != nil {
-		return fmt.Errorf("encode note %s: %w", n.ID, err)
+		return nil, fmt.Errorf("encode note %s: %w", n.ID, err)
+	}
+	return data, nil
+}
+
+func (s *FileStore) Save(_ context.Context, n domain.Note) error {
+	data, err := encode(n)
+	if err != nil {
+		return err
 	}
 	f, err := s.root.OpenFile(string(n.ID)+ext, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if errors.Is(err, fs.ErrExist) {
@@ -78,7 +87,7 @@ func (s *FileStore) Newest(_ context.Context, limit int, tagged *domain.Tag) ([]
 		if err != nil {
 			return nil, err
 		}
-		if tagged == nil || n.HasTag(*tagged) {
+		if !n.Archived && (tagged == nil || n.HasTag(*tagged)) {
 			notes = append(notes, n)
 		}
 	}
@@ -89,6 +98,34 @@ func (s *FileStore) Newest(_ context.Context, limit int, tagged *domain.Tag) ([]
 		return strings.Compare(string(a.ID), string(b.ID))
 	})
 	return notes[:min(limit, len(notes))], nil
+}
+
+// WHY: the note is written anew beside the old one, then renamed over it: a
+// failure halfway leaves the note as it was, never half written, and at
+// worst a .tmp file that the list never reads and the next archive
+// overwrites.
+func (s *FileStore) Archive(_ context.Context, id domain.NoteID) error {
+	name := string(id) + ext
+	n, err := s.read(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("%w %s", domain.ErrNoNote, id)
+	}
+	if err != nil {
+		return err
+	}
+	n.Archived = true
+	data, err := encode(n)
+	if err != nil {
+		return err
+	}
+	tmp := name + ".tmp"
+	if err := s.root.WriteFile(tmp, data, 0o600); err != nil {
+		return fmt.Errorf("write note %s: %w", id, err)
+	}
+	if err := s.root.Rename(tmp, name); err != nil {
+		return fmt.Errorf("archive note %s: %w", id, err)
+	}
+	return nil
 }
 
 func (s *FileStore) read(name string) (domain.Note, error) {
@@ -112,5 +149,5 @@ func (s *FileStore) read(name string) (domain.Note, error) {
 	if err != nil {
 		return domain.Note{}, fmt.Errorf("decode %s: %w", name, err)
 	}
-	return domain.Note{ID: id, Title: title, Body: r.Body, Tags: tags, Created: r.Created}, nil
+	return domain.Note{ID: id, Title: title, Body: r.Body, Tags: tags, Created: r.Created, Archived: r.Archived}, nil
 }

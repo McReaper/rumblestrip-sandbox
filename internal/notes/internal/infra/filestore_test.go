@@ -158,3 +158,74 @@ func TestFileStoreRefusesARecordWithABadTag(t *testing.T) {
 		t.Fatalf("Newest err = %v, want ErrEmptyTag", err)
 	}
 }
+
+func TestFileStoreLeavesAnArchivedNoteOutOfTheNewest(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	groceries := tagged(note("groceries", 2), "food")
+	recipes := tagged(note("recipes", 1), "food")
+	for _, n := range []domain.Note{groceries, recipes} {
+		if err := s.Save(ctx, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.Archive(ctx, groceries.ID); err != nil {
+		t.Fatal(err)
+	}
+	food := domain.Tag("food")
+	for _, tag := range []*domain.Tag{nil, &food} {
+		got, err := s.Newest(ctx, 1, tag)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if diff := cmp.Diff([]domain.Note{recipes}, got); diff != "" {
+			t.Errorf("Newest(1, %v) (-want +got):\n%s", tag, diff)
+		}
+	}
+}
+
+func TestFileStoreKeepsAnArchivedNote(t *testing.T) {
+	dir := t.TempDir()
+	s, err := infra.OpenFileStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := s.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	ctx := context.Background()
+	n := tagged(note("groceries", 1), "food")
+	if err := s.Save(ctx, n); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := s.Archive(ctx, n.ID); err != nil {
+			t.Fatalf("archive %s: %v", n.ID, err)
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(dir, string(n.ID)+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kept := range []string{`"body":"body of groceries"`, `"tags":["food"]`, `"archived":true`} {
+		if !strings.Contains(string(data), kept) {
+			t.Errorf("the archived note's file %s lacks %s", data, kept)
+		}
+	}
+	names, err := filepath.Glob(filepath.Join(dir, "*"))
+	if err != nil || len(names) != 1 {
+		t.Errorf("the notes directory holds %q, %v; want the note's file alone", names, err)
+	}
+}
+
+func TestFileStoreRefusesToArchiveANoteThatDoesntExist(t *testing.T) {
+	err := open(t).Archive(context.Background(), "groceries-20261030t220509")
+	if err == nil {
+		t.Fatal("archived a note that doesn't exist")
+	}
+	if !errors.Is(err, domain.ErrNoNote) || !strings.Contains(err.Error(), "no note groceries-20261030t220509") {
+		t.Fatalf("err = %v, want ErrNoNote naming the id", err)
+	}
+}

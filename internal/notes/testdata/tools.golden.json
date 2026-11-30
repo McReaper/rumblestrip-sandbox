@@ -60,6 +60,46 @@
   },
   {
     "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Archives a note by its id: it is kept, but list_notes no longer shows it. Archiving an archived note leaves it archived. Refuses an id no note has, and a malformed id.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "examples": [
+        {
+          "id": "groceries-20261030t220509"
+        }
+      ],
+      "properties": {
+        "id": {
+          "description": "the id of the note to archive, as add_note returns it and list_notes shows it",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "archive_note",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
       "idempotentHint": false,
       "openWorldHint": false,
       "readOnlyHint": true
