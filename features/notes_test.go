@@ -76,6 +76,10 @@ func steps(sc *godog.ScenarioContext, bin string) {
 	sc.Step(`^I add a note with (\d+) tags$`, w.addManyTags)
 	sc.Step(`^the notes tagged "([^"]*)" are only "([^"]*)"$`, w.taggedAreOnly)
 	sc.Step(`^the list shows the note "([^"]*)" tagged "([^"]*)"$`, w.listShowsTagged)
+	sc.Step(`^the note "([^"]*)"$`, w.theNote)
+	sc.Step(`^I archive the note "([^"]*)"$`, w.archiveNote)
+	sc.Step(`^I archive the note with the id "([^"]*)"$`, w.archiveID)
+	sc.Step(`^the list shows only "([^"]*)"$`, w.listShowsOnly)
 }
 
 func (w *world) addNote(ctx context.Context, title, body string) error {
@@ -275,4 +279,65 @@ func listed(data []byte) ([]listedNote, error) {
 		return nil, fmt.Errorf("the list %q: %w", data, err)
 	}
 	return got.Notes, nil
+}
+
+func (w *world) theNote(ctx context.Context, title string) error {
+	if err := w.run(ctx, "add-note", "--title="+title); err != nil {
+		return err
+	}
+	if w.last.code != 0 {
+		return fmt.Errorf("adding the note %q exited %d: %s", title, w.last.code, w.last.stderr)
+	}
+	return nil
+}
+
+// WHY: the owner names a note by its title; the program archives it by its
+// id, which the list shows beside the title.
+func (w *world) archiveNote(ctx context.Context, title string) error {
+	if err := w.run(ctx, "list-notes"); err != nil {
+		return err
+	}
+	var got struct {
+		Notes []struct {
+			ID    string `json:"id"`
+			Title string `json:"title"`
+		} `json:"notes"`
+	}
+	if err := json.Unmarshal([]byte(w.last.stdout), &got); err != nil {
+		return fmt.Errorf("the list %q: %w", w.last.stdout, err)
+	}
+	for _, n := range got.Notes {
+		if n.Title == title {
+			if err := w.archiveID(ctx, n.ID); err != nil {
+				return err
+			}
+			if w.last.code != 0 {
+				return fmt.Errorf("archiving the note %q exited %d: %s", title, w.last.code, w.last.stderr)
+			}
+			return nil
+		}
+	}
+	return fmt.Errorf("the list doesn't show the note %q to archive", title)
+}
+
+func (w *world) archiveID(ctx context.Context, id string) error {
+	return w.run(ctx, "archive-note", "--id="+id)
+}
+
+func (w *world) listShowsOnly(ctx context.Context, title string) error {
+	if err := w.run(ctx, "list-notes"); err != nil {
+		return err
+	}
+	notes, err := listed([]byte(w.last.stdout))
+	if err != nil {
+		return err
+	}
+	var titles []string
+	for _, n := range notes {
+		titles = append(titles, n.Title)
+	}
+	if !slices.Equal(titles, []string{title}) {
+		return fmt.Errorf("the list shows %q, not only %q", titles, title)
+	}
+	return nil
 }
