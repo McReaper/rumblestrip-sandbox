@@ -37,6 +37,9 @@ type world struct {
 	dataDir string
 	last    result
 	agent   *mcp.ClientSession
+	// WHY: once renamed, a note is no longer found by its old title; a
+	// Then that compares ids needs the one it had before.
+	ids map[string]string
 }
 
 type result struct {
@@ -46,7 +49,7 @@ type result struct {
 }
 
 func steps(sc *godog.ScenarioContext, bin string) {
-	w := &world{bin: bin}
+	w := &world{bin: bin, ids: map[string]string{}}
 	sc.Before(func(ctx context.Context, _ *godog.Scenario) (context.Context, error) {
 		dir, err := os.MkdirTemp("", "notes-spec-")
 		w.dataDir = dir
@@ -76,6 +79,13 @@ func steps(sc *godog.ScenarioContext, bin string) {
 	sc.Step(`^I add a note with (\d+) tags$`, w.addManyTags)
 	sc.Step(`^the notes tagged "([^"]*)" are only "([^"]*)"$`, w.taggedAreOnly)
 	sc.Step(`^the list shows the note "([^"]*)" tagged "([^"]*)"$`, w.listShowsTagged)
+	sc.Step(`^the note "([^"]*)"$`, w.givenNote)
+	sc.Step(`^the note "([^"]*)" tagged "([^"]*)"$`, w.givenTagged)
+	sc.Step(`^I rename the note "([^"]*)" to "([^"]*)"$`, w.renameNote)
+	sc.Step(`^I rename the note "([^"]*)" to a title (\d+) characters long$`, w.renameLong)
+	sc.Step(`^I rename the note with the id "([^"]*)" to "([^"]*)"$`, w.renameID)
+	sc.Step(`^the list shows only the note "([^"]*)"$`, w.listShowsOnly)
+	sc.Step(`^the note "([^"]*)" has the id the note "([^"]*)" had$`, w.keptID)
 }
 
 func (w *world) addNote(ctx context.Context, title, body string) error {
@@ -263,8 +273,98 @@ func (w *world) listShowsTagged(ctx context.Context, title, tag string) error {
 }
 
 type listedNote struct {
+	ID    string   `json:"id"`
 	Title string   `json:"title"`
 	Tags  []string `json:"tags"`
+}
+
+// WHY: a Given sets the scene; a note it can't add is the scene missing,
+// not a refusal a Then could judge.
+func (w *world) given(ctx context.Context, title string, tags ...string) error {
+	if err := w.addWithTags(ctx, title, tags...); err != nil {
+		return err
+	}
+	if w.last.code != 0 {
+		return fmt.Errorf("add the note %q: exit %d: %s", title, w.last.code, w.last.stderr)
+	}
+	return nil
+}
+
+func (w *world) givenNote(ctx context.Context, title string) error {
+	return w.given(ctx, title)
+}
+
+func (w *world) givenTagged(ctx context.Context, title, tag string) error {
+	return w.given(ctx, title, tag)
+}
+
+func (w *world) list(ctx context.Context) ([]listedNote, error) {
+	if err := w.run(ctx, "list-notes"); err != nil {
+		return nil, err
+	}
+	return listed([]byte(w.last.stdout))
+}
+
+func (w *world) idOf(ctx context.Context, title string) (string, error) {
+	notes, err := w.list(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, n := range notes {
+		if n.Title == title {
+			return n.ID, nil
+		}
+	}
+	return "", fmt.Errorf("the list doesn't show the note %q", title)
+}
+
+func (w *world) renameID(ctx context.Context, id, title string) error {
+	return w.run(ctx, "rename-note", "--id="+id, "--title="+title)
+}
+
+// WHY: the user names the note by its title; the program by its id, which
+// the step reads in the list, as a user would.
+func (w *world) renameNote(ctx context.Context, old, title string) error {
+	id, err := w.idOf(ctx, old)
+	if err != nil {
+		return err
+	}
+	w.ids[old] = id
+	return w.renameID(ctx, id, title)
+}
+
+func (w *world) renameLong(ctx context.Context, old string, n int) error {
+	return w.renameNote(ctx, old, strings.Repeat("x", n))
+}
+
+func (w *world) listShowsOnly(ctx context.Context, title string) error {
+	notes, err := w.list(ctx)
+	if err != nil {
+		return err
+	}
+	var titles []string
+	for _, n := range notes {
+		titles = append(titles, n.Title)
+	}
+	if !slices.Equal(titles, []string{title}) {
+		return fmt.Errorf("the list shows %q, not only %q", titles, title)
+	}
+	return nil
+}
+
+func (w *world) keptID(ctx context.Context, title, old string) error {
+	had, ok := w.ids[old]
+	if !ok {
+		return fmt.Errorf("no note %q was renamed", old)
+	}
+	id, err := w.idOf(ctx, title)
+	if err != nil {
+		return err
+	}
+	if id != had {
+		return fmt.Errorf("the note %q has the id %q, not %q", title, id, had)
+	}
+	return nil
 }
 
 func listed(data []byte) ([]listedNote, error) {

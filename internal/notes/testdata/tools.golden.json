@@ -132,5 +132,55 @@
       ],
       "type": "object"
     }
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Gives a note a new title. The note keeps its id, its text and its tags. Refuses an id no note has, and a title that is blank or over 80 characters.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "examples": [
+        {
+          "id": "groceries-20261030t220509",
+          "title": "Shopping"
+        }
+      ],
+      "properties": {
+        "id": {
+          "description": "the id of the note to rename, as add_note and list_notes return it",
+          "type": "string"
+        },
+        "title": {
+          "description": "the note's new title, at most 80 characters",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ],
+      "type": "object"
+    },
+    "name": "rename_note",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ],
+      "type": "object"
+    }
   }
 ]

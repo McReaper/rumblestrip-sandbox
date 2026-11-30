@@ -56,36 +56,30 @@ Feature: Notes
     When I add a note with 11 tags
     Then it is refused with "at most 10 tags"
 
-  @wip
   Scenario: A renamed note is listed under its new title only
     Given the note "Groceries"
     When I rename the note "Groceries" to "Shopping"
     Then the list shows only the note "Shopping"
 
-  @wip
   Scenario: A renamed note keeps its id
     Given the note "Groceries"
     When I rename the note "Groceries" to "Shopping"
     Then the note "Shopping" has the id the note "Groceries" had
 
-  @wip
   Scenario: A renamed note keeps its tags
     Given the note "Groceries" tagged "food"
     When I rename the note "Groceries" to "Shopping"
     Then the list shows the note "Shopping" tagged "food"
 
-  @wip
   Scenario: A new title over 80 characters is refused
     Given the note "Groceries"
     When I rename the note "Groceries" to a title 81 characters long
     Then it is refused with "the limit is 80"
 
-  @wip
   Scenario: Renaming a note that doesn't exist is refused
     When I rename the note with the id "groceries-20260101t000000" to "Shopping"
     Then it is refused with "there is no note groceries-20260101t000000"
 
-  @wip
   Scenario: Renaming with an id no note can have is refused
     When I rename the note with the id "Groceries!" to "Shopping"
     Then it is refused with "a note id is lowercase letters and digits"

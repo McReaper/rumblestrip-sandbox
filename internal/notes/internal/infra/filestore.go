@@ -43,14 +43,22 @@ func (s *FileStore) Close() error {
 	return s.root.Close()
 }
 
-func (s *FileStore) Save(_ context.Context, n domain.Note) error {
+func encode(n domain.Note) ([]byte, error) {
 	r := record{ID: string(n.ID), Title: string(n.Title), Body: n.Body, Created: n.Created}
 	for _, t := range n.Tags {
 		r.Tags = append(r.Tags, string(t))
 	}
 	data, err := json.Marshal(r)
 	if err != nil {
-		return fmt.Errorf("encode note %s: %w", n.ID, err)
+		return nil, fmt.Errorf("encode note %s: %w", n.ID, err)
+	}
+	return data, nil
+}
+
+func (s *FileStore) Save(_ context.Context, n domain.Note) error {
+	data, err := encode(n)
+	if err != nil {
+		return err
 	}
 	f, err := s.root.OpenFile(string(n.ID)+ext, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if errors.Is(err, fs.ErrExist) {
@@ -63,6 +71,33 @@ func (s *FileStore) Save(_ context.Context, n domain.Note) error {
 	cerr := f.Close()
 	if err := errors.Join(werr, cerr); err != nil {
 		return fmt.Errorf("write note %s: %w", n.ID, err)
+	}
+	return nil
+}
+
+// WHY: the new record is written beside the old one, then moved over it, so
+// a rename that fails halfway leaves the note as it was, never half written.
+// The temporary file doesn't end in .json: the list never reads it.
+func (s *FileStore) Rename(_ context.Context, id domain.NoteID, title domain.Title) error {
+	name := string(id) + ext
+	n, err := s.read(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("there is no note %s", id)
+	}
+	if err != nil {
+		return err
+	}
+	n.Title = title
+	data, err := encode(n)
+	if err != nil {
+		return err
+	}
+	tmp := name + ".tmp"
+	if err := s.root.WriteFile(tmp, data, 0o600); err != nil {
+		return fmt.Errorf("write note %s: %w", id, err)
+	}
+	if err := s.root.Rename(tmp, name); err != nil {
+		return fmt.Errorf("write note %s: %w", id, err)
 	}
 	return nil
 }

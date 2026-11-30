@@ -139,6 +139,63 @@ func TestFileStoreAppliesTheLimitToTheNotesOfTheTag(t *testing.T) {
 	}
 }
 
+func TestFileStoreRenamesANoteAndKeepsTheRest(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	groceries := tagged(note("Groceries", 1), "food")
+	if err := s.Save(ctx, groceries); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Rename(ctx, groceries.ID, "Shopping"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Newest(ctx, 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := groceries
+	want.Title = "Shopping"
+	if diff := cmp.Diff([]domain.Note{want}, got); diff != "" {
+		t.Errorf("Newest after the rename (-want +got):\n%s", diff)
+	}
+}
+
+func TestFileStoreRefusesToRenameANoteItDoesNotHave(t *testing.T) {
+	s := open(t)
+	err := s.Rename(context.Background(), "groceries-1", "Shopping")
+	if err == nil || err.Error() != "there is no note groceries-1" {
+		t.Fatalf("err = %v, want it to say there is no note groceries-1", err)
+	}
+	got, err := s.Newest(context.Background(), 10, nil)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("Newest = %+v, %v; want no note", got, err)
+	}
+}
+
+func TestFileStoreRefusesToRenameAnUnreadableNote(t *testing.T) {
+	dir := t.TempDir()
+	s, err := infra.OpenFileStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := s.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := os.WriteFile(filepath.Join(dir, "fine-1.json"), []byte("not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err = s.Rename(context.Background(), "fine-1", "Shopping")
+	if err == nil || !strings.HasPrefix(err.Error(), "decode fine-1.json") {
+		t.Fatalf("err = %v, want the decoding failure", err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "fine-1.json"))
+	if err != nil || string(data) != "not json" {
+		t.Fatalf("the record is now %q, %v; want it untouched", data, err)
+	}
+}
+
 func TestFileStoreRefusesARecordWithABadTag(t *testing.T) {
 	dir := t.TempDir()
 	s, err := infra.OpenFileStore(dir)
