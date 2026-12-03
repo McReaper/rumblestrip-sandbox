@@ -109,6 +109,18 @@ func TestListRefusesABlankTagWithoutReading(t *testing.T) {
 	}
 }
 
+func TestListSaysWhichNotesArePinned(t *testing.T) {
+	store := &memStore{notes: []domain.Note{{ID: "a-1", Title: "A", Pinned: true}, {ID: "b-2", Title: "B"}}}
+	out, err := list.New(store).Run(context.Background(), list.Args{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := list.Out{Notes: []list.Item{{ID: "a-1", Title: "A", Pinned: true}, {ID: "b-2", Title: "B"}}}
+	if diff := cmp.Diff(want, out); diff != "" {
+		t.Errorf("Run (-want +got):\n%s", diff)
+	}
+}
+
 func TestListReturnsEachNotesTags(t *testing.T) {
 	store := &memStore{notes: []domain.Note{{ID: "a-1", Title: "A", Tags: []domain.Tag{"food", "home"}}}}
 	out, err := list.New(store).Run(context.Background(), list.Args{})

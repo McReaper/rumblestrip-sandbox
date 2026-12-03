@@ -158,3 +158,60 @@ func TestFileStoreRefusesARecordWithABadTag(t *testing.T) {
 		t.Fatalf("Newest err = %v, want ErrEmptyTag", err)
 	}
 }
+
+func TestFileStorePinsANoteAtTheHeadAndUnpinsIt(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	old, newest := note("old", 1), note("newest", 2)
+	for _, n := range []domain.Note{old, newest} {
+		if err := s.Save(ctx, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.SetPinned(ctx, old.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Newest(ctx, 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pinnedOld := old
+	pinnedOld.Pinned = true
+	if diff := cmp.Diff([]domain.Note{pinnedOld, newest}, got); diff != "" {
+		t.Errorf("Newest once pinned (-want +got):\n%s", diff)
+	}
+	if err := s.SetPinned(ctx, old.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.Newest(ctx, 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := cmp.Diff([]domain.Note{newest, old}, got); diff != "" {
+		t.Errorf("Newest once unpinned (-want +got):\n%s", diff)
+	}
+}
+
+func TestFileStoreListsTheNotesMadeAtTheSameTimeByID(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	b, a := note("b", 1), note("a", 1)
+	for _, n := range []domain.Note{b, a} {
+		if err := s.Save(ctx, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.Newest(ctx, 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := cmp.Diff([]domain.Note{a, b}, got); diff != "" {
+		t.Errorf("Newest (-want +got):\n%s", diff)
+	}
+}
+
+func TestFileStoreRefusesToPinANoteItDoesntHave(t *testing.T) {
+	if err := open(t).SetPinned(context.Background(), "nothing-1", true); !errors.Is(err, domain.ErrNoNote) {
+		t.Fatalf("SetPinned err = %v, want ErrNoNote", err)
+	}
+}

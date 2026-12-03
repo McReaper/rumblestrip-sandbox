@@ -1,6 +1,7 @@
 package infra
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -22,6 +23,7 @@ type record struct {
 	Body    string    `json:"body"`
 	Tags    []string  `json:"tags,omitempty"`
 	Created time.Time `json:"created"`
+	Pinned  bool      `json:"pinned,omitempty"`
 }
 
 type FileStore struct {
@@ -44,7 +46,7 @@ func (s *FileStore) Close() error {
 }
 
 func (s *FileStore) Save(_ context.Context, n domain.Note) error {
-	r := record{ID: string(n.ID), Title: string(n.Title), Body: n.Body, Created: n.Created}
+	r := record{ID: string(n.ID), Title: string(n.Title), Body: n.Body, Created: n.Created, Pinned: n.Pinned}
 	for _, t := range n.Tags {
 		r.Tags = append(r.Tags, string(t))
 	}
@@ -83,22 +85,52 @@ func (s *FileStore) Newest(_ context.Context, limit int, tagged *domain.Tag) ([]
 		}
 	}
 	slices.SortFunc(notes, func(a, b domain.Note) int {
-		if c := b.Created.Compare(a.Created); c != 0 {
-			return c
-		}
-		return strings.Compare(string(a.ID), string(b.ID))
+		return cmp.Or(domain.ListOrder(a, b), strings.Compare(string(a.ID), string(b.ID)))
 	})
 	return notes[:min(limit, len(notes))], nil
 }
 
-func (s *FileStore) read(name string) (domain.Note, error) {
+// WHY: the note is written to a file of its own, then renamed over the old
+// one: a crash halfway leaves the note as it was, never half written.
+func (s *FileStore) SetPinned(_ context.Context, id domain.NoteID, pinned bool) error {
+	name := string(id) + ext
+	r, err := s.readRecord(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("note %s: %w", id, domain.ErrNoNote)
+	}
+	if err != nil {
+		return err
+	}
+	r.Pinned = pinned
+	data, err := json.Marshal(r)
+	if err != nil {
+		return fmt.Errorf("encode note %s: %w", id, err)
+	}
+	if err := s.root.WriteFile(name+".tmp", data, 0o600); err != nil {
+		return fmt.Errorf("write note %s: %w", id, err)
+	}
+	if err := s.root.Rename(name+".tmp", name); err != nil {
+		return fmt.Errorf("write note %s: %w", id, err)
+	}
+	return nil
+}
+
+func (s *FileStore) readRecord(name string) (record, error) {
 	data, err := s.root.ReadFile(name)
 	if err != nil {
-		return domain.Note{}, fmt.Errorf("read %s: %w", name, err)
+		return record{}, fmt.Errorf("read %s: %w", name, err)
 	}
 	var r record
 	if err := json.Unmarshal(data, &r); err != nil {
-		return domain.Note{}, fmt.Errorf("decode %s: %w", name, err)
+		return record{}, fmt.Errorf("decode %s: %w", name, err)
+	}
+	return r, nil
+}
+
+func (s *FileStore) read(name string) (domain.Note, error) {
+	r, err := s.readRecord(name)
+	if err != nil {
+		return domain.Note{}, err
 	}
 	id, err := domain.ParseNoteID(r.ID)
 	if err != nil {
@@ -112,5 +144,5 @@ func (s *FileStore) read(name string) (domain.Note, error) {
 	if err != nil {
 		return domain.Note{}, fmt.Errorf("decode %s: %w", name, err)
 	}
-	return domain.Note{ID: id, Title: title, Body: r.Body, Tags: tags, Created: r.Created}, nil
+	return domain.Note{ID: id, Title: title, Body: r.Body, Tags: tags, Created: r.Created, Pinned: r.Pinned}, nil
 }

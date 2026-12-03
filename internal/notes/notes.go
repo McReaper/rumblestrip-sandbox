@@ -12,6 +12,7 @@ import (
 	"github.com/McReaper/rumblestrip-sandbox/internal/notes/internal/add"
 	"github.com/McReaper/rumblestrip-sandbox/internal/notes/internal/infra"
 	"github.com/McReaper/rumblestrip-sandbox/internal/notes/internal/list"
+	"github.com/McReaper/rumblestrip-sandbox/internal/notes/internal/pin"
 	"github.com/McReaper/rumblestrip-sandbox/internal/platform/op"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spf13/cobra"
@@ -22,6 +23,7 @@ type Module struct {
 	store *infra.FileStore
 	add   *add.Add
 	list  *list.List
+	pin   *pin.Pin
 }
 
 // Open opens the notes kept in dir, creating it if needed. now is the clock
@@ -31,7 +33,7 @@ func Open(dir string, now func() time.Time) (*Module, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Module{store: store, add: add.New(store, now), list: list.New(store)}, nil
+	return &Module{store: store, add: add.New(store, now), list: list.New(store), pin: pin.New(store)}, nil
 }
 
 // Close releases the notes directory.
@@ -42,7 +44,7 @@ func (m *Module) Close() error {
 // Register adds the module's tools to s, journaling in j those that change
 // something.
 func (m *Module) Register(s *mcp.Server, j op.Journal) error {
-	return errors.Join(op.Register(s, j, m.add.Op()), op.Register(s, j, m.list.Op()))
+	return errors.Join(op.Register(s, j, m.add.Op()), op.Register(s, j, m.list.Op()), op.Register(s, j, m.pin.Op()))
 }
 
 // Commands returns the module's CLI commands, which journal in j those that
@@ -50,8 +52,9 @@ func (m *Module) Register(s *mcp.Server, j op.Journal) error {
 func (m *Module) Commands(j op.Journal, out io.Writer) ([]*cobra.Command, error) {
 	addCmd, aerr := op.Command(m.add.Op(), j, out)
 	listCmd, lerr := op.Command(m.list.Op(), j, out)
-	if err := errors.Join(aerr, lerr); err != nil {
+	pinCmd, perr := op.Command(m.pin.Op(), j, out)
+	if err := errors.Join(aerr, lerr, perr); err != nil {
 		return nil, fmt.Errorf("notes commands: %w", err)
 	}
-	return []*cobra.Command{addCmd, listCmd}, nil
+	return []*cobra.Command{addCmd, listCmd, pinCmd}, nil
 }

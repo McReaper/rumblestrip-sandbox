@@ -14,14 +14,15 @@ const (
 )
 
 type Args struct {
-	Limit *int    `json:"limit,omitempty" jsonschema:"how many notes to return, newest first: 1 to 100, 20 if not given"`
+	Limit *int    `json:"limit,omitempty" jsonschema:"how many notes to return, the pinned ones first, then newest first: 1 to 100, 20 if not given"`
 	Tag   *string `json:"tag,omitempty" jsonschema:"only the notes with this tag, whatever its case; every note if not given"`
 }
 
 type Item struct {
-	ID    string   `json:"id"`
-	Title string   `json:"title"`
-	Tags  []string `json:"tags,omitempty"`
+	ID     string   `json:"id"`
+	Title  string   `json:"title"`
+	Tags   []string `json:"tags,omitempty"`
+	Pinned bool     `json:"pinned,omitempty"`
 }
 
 type Out struct {
@@ -43,7 +44,7 @@ func New(store Reader) *List {
 func (l *List) Op() op.Op[Args, Out] {
 	return op.Op[Args, Out]{
 		Name:        "list_notes",
-		Description: "Lists the newest notes, their ids, titles and tags; with a tag, only the notes that have it.",
+		Description: "Lists the notes, the pinned ones first, then the newest: their ids, titles, tags and whether they are pinned; with a tag, only the notes that have it.",
 		Effect:      op.ReadOnly,
 		Example:     &Args{Limit: new(5), Tag: new("food")},
 		Run:         l.Run,
@@ -69,7 +70,7 @@ func (l *List) Run(ctx context.Context, args Args) (Out, error) {
 	}
 	out := Out{Notes: make([]Item, 0, len(notes))}
 	for _, n := range notes {
-		item := Item{ID: string(n.ID), Title: string(n.Title)}
+		item := Item{ID: string(n.ID), Title: string(n.Title), Pinned: n.Pinned}
 		for _, t := range n.Tags {
 			item.Tags = append(item.Tags, string(t))
 		}
