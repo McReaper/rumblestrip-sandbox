@@ -15,4 +15,4 @@ jobs:
     permissions:
       actions: write # re-run the review sheet's job
       statuses: read # the owner's approval status
-    uses: McReaper/rumblestrip-go/.github/workflows/rumblestrip-approval.yml@13b0c86f933400ba7def270e51d6f71cea774dff # v0.8.1
+    uses: McReaper/rumblestrip-go/.github/workflows/rumblestrip-approval.yml@3b73baafca8b75d1edaeaefa50449e05e47222fa # v0.8.2
