@@ -19,9 +19,8 @@ type Args struct {
 }
 
 type Item struct {
-	ID    string   `json:"id"`
-	Title string   `json:"title"`
-	Tags  []string `json:"tags,omitempty"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
 }
 
 type Out struct {
@@ -43,7 +42,7 @@ func New(store Reader) *Search {
 func (s *Search) Op() op.Op[Args, Out] {
 	return op.Op[Args, Out]{
 		Name:        "search_notes",
-		Description: "Finds the newest notes whose title holds a word, whatever its case, even inside a longer word, and returns their ids, titles and tags. Looks at the titles only, not the texts. Refuses a blank word.",
+		Description: "Finds the newest notes whose title holds a word, whatever its case, even inside a longer word, and returns their ids and titles. Looks at the titles only, not the texts. Refuses a blank word.",
 		Effect:      op.ReadOnly,
 		Example:     &Args{Word: "milk", Limit: new(5)},
 		Run:         s.Run,
@@ -65,11 +64,7 @@ func (s *Search) Run(ctx context.Context, args Args) (Out, error) {
 	}
 	out := Out{Notes: make([]Item, 0, len(notes))}
 	for _, n := range notes {
-		item := Item{ID: string(n.ID), Title: string(n.Title)}
-		for _, t := range n.Tags {
-			item.Tags = append(item.Tags, string(t))
-		}
-		out.Notes = append(out.Notes, item)
+		out.Notes = append(out.Notes, Item{ID: string(n.ID), Title: string(n.Title)})
 	}
 	return out, nil
 }

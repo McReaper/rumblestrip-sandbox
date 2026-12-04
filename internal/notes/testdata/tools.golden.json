@@ -139,7 +139,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Finds the newest notes whose title holds a word, whatever its case, even inside a longer word, and returns their ids, titles and tags. Looks at the titles only, not the texts. Refuses a blank word.",
+    "description": "Finds the newest notes whose title holds a word, whatever its case, even inside a longer word, and returns their ids and titles. Looks at the titles only, not the texts. Refuses a blank word.",
     "inputSchema": {
       "additionalProperties": false,
       "examples": [
@@ -176,15 +176,6 @@
             "properties": {
               "id": {
                 "type": "string"
-              },
-              "tags": {
-                "items": {
-                  "type": "string"
-                },
-                "type": [
-                  "null",
-                  "array"
-                ]
               },
               "title": {
                 "type": "string"

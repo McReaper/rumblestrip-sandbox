@@ -76,7 +76,7 @@ func TestSearchRefusesABlankWordWithoutReading(t *testing.T) {
 	}
 }
 
-func TestSearchReturnsTheNotesIDsTitlesAndTags(t *testing.T) {
+func TestSearchReturnsTheNotesIDsAndTitles(t *testing.T) {
 	store := &memStore{notes: []domain.Note{
 		{ID: "buy-milk-1", Title: "Buy milk", Body: "not returned", Tags: []domain.Tag{"food", "home"}},
 		{ID: "oat-milk-2", Title: "Oat milk"},
@@ -86,7 +86,7 @@ func TestSearchReturnsTheNotesIDsTitlesAndTags(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := search.Out{Notes: []search.Item{
-		{ID: "buy-milk-1", Title: "Buy milk", Tags: []string{"food", "home"}},
+		{ID: "buy-milk-1", Title: "Buy milk"},
 		{ID: "oat-milk-2", Title: "Oat milk"},
 	}}
 	if diff := cmp.Diff(want, out); diff != "" {
