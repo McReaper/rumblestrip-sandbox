@@ -139,6 +139,28 @@ func TestFileStoreAppliesTheLimitToTheNotesOfTheTag(t *testing.T) {
 	}
 }
 
+func TestFileStoreReturnsTheNewestNotesWhoseTitleHoldsTheWordUpToTheLimit(t *testing.T) {
+	s := open(t)
+	ctx := context.Background()
+	at := time.Date(2026, 10, 30, 22, 0, 0, 0, time.UTC)
+	oldest := domain.New("Milk run", "", at)
+	older := domain.New("Buy MILK", "", at.Add(time.Minute))
+	newer := domain.New("Taxes", "milk in the body", at.Add(2*time.Minute))
+	newest := domain.New("Oat milk", "", at.Add(3*time.Minute))
+	for _, n := range []domain.Note{oldest, older, newer, newest} {
+		if err := s.Save(ctx, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.NewestTitled(ctx, 2, "milk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := cmp.Diff([]domain.Note{newest, older}, got); diff != "" {
+		t.Errorf("NewestTitled(2, milk) (-want +got):\n%s", diff)
+	}
+}
+
 func TestFileStoreRefusesARecordWithABadTag(t *testing.T) {
 	dir := t.TempDir()
 	s, err := infra.OpenFileStore(dir)

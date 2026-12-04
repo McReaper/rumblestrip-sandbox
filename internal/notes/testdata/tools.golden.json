@@ -132,5 +132,80 @@
       ],
       "type": "object"
     }
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Finds the newest notes whose title holds a word, whatever its case, even inside a longer word, and returns their ids, titles and tags. Looks at the titles only, not the texts. Refuses a blank word.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "examples": [
+        {
+          "limit": 5,
+          "word": "milk"
+        }
+      ],
+      "properties": {
+        "limit": {
+          "description": "how many notes to return, newest first: 1 to 100, 20 if not given",
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "word": {
+          "description": "what the titles must hold, whatever its case, even inside a longer word; not blank",
+          "type": "string"
+        }
+      },
+      "required": [
+        "word"
+      ],
+      "type": "object"
+    },
+    "name": "search_notes",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "notes": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "tags": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "title"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "notes"
+      ],
+      "type": "object"
+    }
   }
 ]

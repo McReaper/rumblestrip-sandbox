@@ -76,6 +76,61 @@ func steps(sc *godog.ScenarioContext, bin string) {
 	sc.Step(`^I add a note with (\d+) tags$`, w.addManyTags)
 	sc.Step(`^the notes tagged "([^"]*)" are only "([^"]*)"$`, w.taggedAreOnly)
 	sc.Step(`^the list shows the note "([^"]*)" tagged "([^"]*)"$`, w.listShowsTagged)
+	sc.Step(`^the note "([^"]*)"$`, w.theNote)
+	sc.Step(`^I search the titles for "([^"]*)"$`, w.search)
+	sc.Step(`^the search finds only "([^"]*)"$`, w.searchFindsOnly)
+	sc.Step(`^the search finds (\d+) notes$`, w.searchFinds)
+}
+
+func (w *world) theNote(ctx context.Context, title string) error {
+	if err := w.run(ctx, "add-note", "--title="+title); err != nil {
+		return err
+	}
+	if w.last.code != 0 {
+		return fmt.Errorf("add the note %q: exit %d: %s", title, w.last.code, w.last.stderr)
+	}
+	return nil
+}
+
+func (w *world) search(ctx context.Context, word string) error {
+	return w.run(ctx, "search-notes", "--word="+word)
+}
+
+func (w *world) found() ([]string, error) {
+	if w.last.code != 0 {
+		return nil, fmt.Errorf("the search failed: exit %d: %s", w.last.code, w.last.stderr)
+	}
+	notes, err := listed([]byte(w.last.stdout))
+	if err != nil {
+		return nil, err
+	}
+	titles := []string{}
+	for _, n := range notes {
+		titles = append(titles, n.Title)
+	}
+	return titles, nil
+}
+
+func (w *world) searchFindsOnly(title string) error {
+	titles, err := w.found()
+	if err != nil {
+		return err
+	}
+	if !slices.Equal(titles, []string{title}) {
+		return fmt.Errorf("the search finds %q, not only %q", titles, title)
+	}
+	return nil
+}
+
+func (w *world) searchFinds(n int) error {
+	titles, err := w.found()
+	if err != nil {
+		return err
+	}
+	if len(titles) != n {
+		return fmt.Errorf("the search finds %d notes, %q, not %d", len(titles), titles, n)
+	}
+	return nil
 }
 
 func (w *world) addNote(ctx context.Context, title, body string) error {
