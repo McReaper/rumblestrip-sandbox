@@ -56,6 +56,37 @@ Feature: Notes
     When I add a note with 11 tags
     Then it is refused with "at most 10 tags"
 
+  @wip
+  Scenario: A pinned note is at the head of the list
+    Given the note "Groceries"
+    And the note "Taxes"
+    When I pin the note "Groceries"
+    Then the list shows "Groceries" then "Taxes"
+
+  @wip
+  Scenario: The list shows which notes are pinned
+    Given the note "Groceries"
+    When I pin the note "Groceries"
+    Then the list shows the note "Groceries" pinned
+
+  @wip
+  Scenario: An unpinned note goes back to its place
+    Given the note "Groceries"
+    And the note "Taxes"
+    And I pinned the note "Groceries"
+    When I unpin the note "Groceries"
+    Then the list shows "Taxes" then "Groceries"
+
+  @wip
+  Scenario: Pinning a note that doesn't exist is refused
+    When I pin a note that doesn't exist
+    Then it is refused with "there is no note with this id"
+
+  @wip
+  Scenario: Pinning with an id that isn't a note id is refused
+    When I pin the note with the id "Not an id"
+    Then it is refused with "a note id is lowercase letters and digits"
+
   Scenario: The search finds the notes whose title holds the word
     Given the note "Buy milk"
     And the note "Taxes"
