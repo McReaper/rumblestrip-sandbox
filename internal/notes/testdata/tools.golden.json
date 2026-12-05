@@ -64,7 +64,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Lists the newest notes, their ids, titles and tags; with a tag, only the notes that have it.",
+    "description": "Lists the notes, the pinned ones first, then the newest: their ids, titles, tags and whether they are pinned; with a tag, only the notes that have it.",
     "inputSchema": {
       "additionalProperties": false,
       "examples": [
@@ -75,7 +75,7 @@
       ],
       "properties": {
         "limit": {
-          "description": "how many notes to return, newest first: 1 to 100, 20 if not given",
+          "description": "how many notes to return, the pinned ones first, then newest first: 1 to 100, 20 if not given",
           "type": [
             "null",
             "integer"
@@ -101,6 +101,9 @@
             "properties": {
               "id": {
                 "type": "string"
+              },
+              "pinned": {
+                "type": "boolean"
               },
               "tags": {
                 "items": {
@@ -129,6 +132,54 @@
       },
       "required": [
         "notes"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Pins a note, so list_notes shows it at the head of the list, before the notes that aren't pinned; with unpin, puts it back in its place. Pinning a pinned note changes nothing. Refuses an id no note has.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "examples": [
+        {
+          "id": "groceries-20261030t220509"
+        }
+      ],
+      "properties": {
+        "id": {
+          "description": "the id of the note, as list_notes gives it",
+          "type": "string"
+        },
+        "unpin": {
+          "description": "true to unpin the note instead, so it goes back to its place in the list",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    },
+    "name": "pin_note",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "pinned": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "pinned"
       ],
       "type": "object"
     }

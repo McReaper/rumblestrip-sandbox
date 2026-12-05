@@ -76,6 +76,13 @@ func steps(sc *godog.ScenarioContext, bin string) {
 	sc.Step(`^I add a note with (\d+) tags$`, w.addManyTags)
 	sc.Step(`^the notes tagged "([^"]*)" are only "([^"]*)"$`, w.taggedAreOnly)
 	sc.Step(`^the list shows the note "([^"]*)" tagged "([^"]*)"$`, w.listShowsTagged)
+	sc.Step(`^the note "([^"]*)"$`, w.haveNote)
+	sc.Step(`^I (?:pin|pinned) the note "([^"]*)"$`, w.pinNote)
+	sc.Step(`^I unpin the note "([^"]*)"$`, w.unpinNote)
+	sc.Step(`^I pin a note that doesn't exist$`, w.pinMissing)
+	sc.Step(`^I pin the note with the id "([^"]*)"$`, w.pinID)
+	sc.Step(`^the list shows "([^"]*)" then "([^"]*)"$`, w.listShowsInOrder)
+	sc.Step(`^the list shows the note "([^"]*)" pinned$`, w.listShowsPinned)
 }
 
 func (w *world) addNote(ctx context.Context, title, body string) error {
@@ -263,8 +270,103 @@ func (w *world) listShowsTagged(ctx context.Context, title, tag string) error {
 }
 
 type listedNote struct {
-	Title string   `json:"title"`
-	Tags  []string `json:"tags"`
+	ID     string   `json:"id"`
+	Title  string   `json:"title"`
+	Tags   []string `json:"tags"`
+	Pinned bool     `json:"pinned"`
+}
+
+// WHY: a step that sets the scene must not fail quietly: a refused note
+// would leave a later Then failing for a reason it doesn't say.
+func (w *world) succeed(ctx context.Context, args ...string) error {
+	if err := w.run(ctx, args...); err != nil {
+		return err
+	}
+	if w.last.code != 0 {
+		return fmt.Errorf("notes %v exited %d: %s", args, w.last.code, strings.TrimSpace(w.last.stderr))
+	}
+	return nil
+}
+
+func (w *world) haveNote(ctx context.Context, title string) error {
+	return w.succeed(ctx, "add-note", "--title="+title)
+}
+
+func (w *world) list(ctx context.Context) ([]listedNote, error) {
+	if err := w.succeed(ctx, "list-notes"); err != nil {
+		return nil, err
+	}
+	return listed([]byte(w.last.stdout))
+}
+
+// WHY: people pin a note by its title in the spec, the program by its id:
+// the step finds the id the list gives the title.
+func (w *world) idOf(ctx context.Context, title string) (string, error) {
+	notes, err := w.list(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, n := range notes {
+		if n.Title == title {
+			return n.ID, nil
+		}
+	}
+	return "", fmt.Errorf("the list doesn't show the note %q", title)
+}
+
+func (w *world) pinNote(ctx context.Context, title string) error {
+	id, err := w.idOf(ctx, title)
+	if err != nil {
+		return err
+	}
+	return w.succeed(ctx, "pin-note", "--id="+id)
+}
+
+func (w *world) unpinNote(ctx context.Context, title string) error {
+	id, err := w.idOf(ctx, title)
+	if err != nil {
+		return err
+	}
+	return w.succeed(ctx, "pin-note", "--id="+id, "--unpin")
+}
+
+func (w *world) pinMissing(ctx context.Context) error {
+	return w.run(ctx, "pin-note", "--id=nothing-here-20000101t000000")
+}
+
+func (w *world) pinID(ctx context.Context, id string) error {
+	return w.run(ctx, "pin-note", "--id="+id)
+}
+
+func (w *world) listShowsInOrder(ctx context.Context, first, second string) error {
+	notes, err := w.list(ctx)
+	if err != nil {
+		return err
+	}
+	var titles []string
+	for _, n := range notes {
+		titles = append(titles, n.Title)
+	}
+	if !slices.Equal(titles, []string{first, second}) {
+		return fmt.Errorf("the list shows %q, not %q then %q", titles, first, second)
+	}
+	return nil
+}
+
+func (w *world) listShowsPinned(ctx context.Context, title string) error {
+	notes, err := w.list(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range notes {
+		if n.Title == title {
+			if !n.Pinned {
+				return fmt.Errorf("the list shows the note %q, not pinned", title)
+			}
+			return nil
+		}
+	}
+	return fmt.Errorf("the list doesn't show the note %q", title)
 }
 
 func listed(data []byte) ([]listedNote, error) {
