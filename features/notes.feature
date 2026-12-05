@@ -87,32 +87,27 @@ Feature: Notes
     When I pin the note with the id "Not an id"
     Then it is refused with "a note id is lowercase letters and digits"
 
-  @wip
   Scenario: The search finds the notes whose title holds the word
     Given the note "Buy milk"
     And the note "Taxes"
     When I search the titles for "milk"
     Then the search finds only "Buy milk"
 
-  @wip
   Scenario: The search ignores case
     Given the note "Buy milk"
     When I search the titles for "MILK"
     Then the search finds only "Buy milk"
 
-  @wip
   Scenario: The search finds a word inside a longer one
     Given the note "Groceries"
     When I search the titles for "groc"
     Then the search finds only "Groceries"
 
-  @wip
   Scenario: The search looks at the titles, not the texts
     When I add the note "Groceries" with the text "eggs, milk"
     And I search the titles for "milk"
     Then the search finds 0 notes
 
-  @wip
   Scenario: A blank search is refused
     When I search the titles for " "
     Then it is refused with "the word is empty"

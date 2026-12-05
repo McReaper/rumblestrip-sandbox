@@ -68,6 +68,16 @@ func (s *FileStore) Save(_ context.Context, n domain.Note) error {
 }
 
 func (s *FileStore) Newest(_ context.Context, limit int, tagged *domain.Tag) ([]domain.Note, error) {
+	return s.newest(limit, func(n domain.Note) bool { return tagged == nil || n.HasTag(*tagged) })
+}
+
+func (s *FileStore) NewestTitled(_ context.Context, limit int, w domain.Word) ([]domain.Note, error) {
+	return s.newest(limit, func(n domain.Note) bool { return n.TitleHolds(w) })
+}
+
+// WHY: keep chooses the notes before the limit counts them, or the older
+// notes it keeps would hide behind newer ones it doesn't.
+func (s *FileStore) newest(limit int, keep func(domain.Note) bool) ([]domain.Note, error) {
 	names, err := fs.Glob(s.root.FS(), "*"+ext)
 	if err != nil {
 		return nil, fmt.Errorf("list the notes: %w", err)
@@ -78,7 +88,7 @@ func (s *FileStore) Newest(_ context.Context, limit int, tagged *domain.Tag) ([]
 		if err != nil {
 			return nil, err
 		}
-		if tagged == nil || n.HasTag(*tagged) {
+		if keep(n) {
 			notes = append(notes, n)
 		}
 	}
