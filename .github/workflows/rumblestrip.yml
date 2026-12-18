@@ -30,7 +30,7 @@ jobs:
       statuses: write # the owner's approval
       actions: read # the gates' results
       id-token: write # Rumblestrip's version, read from the job's token
-    uses: McReaper/rumblestrip-go/.github/workflows/rumblestrip-check.yml@3b73baafca8b75d1edaeaefa50449e05e47222fa # v0.8.2
+    uses: McReaper/rumblestrip-go/.github/workflows/rumblestrip-check.yml@416e8058be6202e7aabf842db7cfbde07611ae15 # v0.8.3-0.20261218222451-416e8058be62
     with:
       owner: McReaper
     secrets:
