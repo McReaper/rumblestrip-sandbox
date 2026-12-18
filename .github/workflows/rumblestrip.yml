@@ -30,9 +30,10 @@ jobs:
       statuses: write # the owner's approval
       actions: read # the gates' results
       id-token: write # Rumblestrip's version, read from the job's token
-    uses: McReaper/rumblestrip-go/.github/workflows/rumblestrip-check.yml@416e8058be6202e7aabf842db7cfbde07611ae15 # v0.8.3-0.20261218222451-416e8058be62
+    uses: McReaper/rumblestrip-go/.github/workflows/rumblestrip-check.yml@1f3e631aaeb9d7fd63b92ee4298840d7d3bffbce # trial of McReaper/rumblestrip-go#53
     with:
       owner: McReaper
+      rumblestrip-version: 416e8058be6202e7aabf842db7cfbde07611ae15
     secrets:
       # The App Rumblestrip merges as, which rumblestrip init github gives the repository.
       RUMBLESTRIP_APP_CLIENT_ID: ${{ secrets.RUMBLESTRIP_APP_CLIENT_ID }}
