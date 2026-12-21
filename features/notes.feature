@@ -115,3 +115,9 @@ Feature: Notes
   Scenario: Renaming with an id no note can have is refused
     When I rename the note with the id "Groceries!" to "Shopping"
     Then it is refused with "a note id is lowercase letters and digits"
+
+  @wip
+  Scenario: A note can be archived
+    Given I add the note "Groceries" with the text "milk"
+    When I run "archive-note --title Groceries"
+    Then it exits with code 0
