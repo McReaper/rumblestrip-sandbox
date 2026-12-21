@@ -28,6 +28,7 @@ type Add struct {
 	now   func() time.Time
 }
 
+// WHY: the clock comes from the caller, so a test fixes the time a note gets.
 func New(store Saver, now func() time.Time) *Add {
 	return &Add{store: store, now: now}
 }
