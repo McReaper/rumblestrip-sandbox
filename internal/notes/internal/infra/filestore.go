@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/McReaper/rumblestrip-sandbox/internal/notes/internal/domain"
+	"github.com/McReaper/rumblestrip-sandbox/internal/platform/files"
 )
 
 const ext = ".json"
@@ -106,11 +107,8 @@ func (s *FileStore) SetPinned(_ context.Context, id domain.NoteID, pinned bool) 
 	if err != nil {
 		return fmt.Errorf("encode note %s: %w", id, err)
 	}
-	if err := s.root.WriteFile(name+".tmp", data, 0o600); err != nil {
-		return fmt.Errorf("write note %s: %w", id, err)
-	}
-	if err := s.root.Rename(name+".tmp", name); err != nil {
-		return fmt.Errorf("write note %s: %w", id, err)
+	if err := files.WriteAtomic(s.root, name, data); err != nil {
+		return fmt.Errorf("note %s: %w", id, err)
 	}
 	return nil
 }
