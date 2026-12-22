@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/McReaper/rumblestrip-sandbox/internal/notes/internal/domain"
+	"github.com/McReaper/rumblestrip-sandbox/internal/platform/files"
 )
 
 const ext = ".json"
@@ -90,8 +91,8 @@ func (s *FileStore) Newest(_ context.Context, limit int, tagged *domain.Tag) ([]
 	return notes[:min(limit, len(notes))], nil
 }
 
-// WHY: the note is written to a file of its own, then renamed over the old
-// one: a crash halfway leaves the note as it was, never half written.
+// WHY: the note is written whole or not at all (files.WriteAtomic): a crash
+// or another writer halfway leaves it as it was, never half written.
 func (s *FileStore) SetPinned(_ context.Context, id domain.NoteID, pinned bool) error {
 	name := string(id) + ext
 	r, err := s.readRecord(name)
@@ -106,11 +107,8 @@ func (s *FileStore) SetPinned(_ context.Context, id domain.NoteID, pinned bool) 
 	if err != nil {
 		return fmt.Errorf("encode note %s: %w", id, err)
 	}
-	if err := s.root.WriteFile(name+".tmp", data, 0o600); err != nil {
-		return fmt.Errorf("write note %s: %w", id, err)
-	}
-	if err := s.root.Rename(name+".tmp", name); err != nil {
-		return fmt.Errorf("write note %s: %w", id, err)
+	if err := files.WriteAtomic(s.root, name, data); err != nil {
+		return fmt.Errorf("note %s: %w", id, err)
 	}
 	return nil
 }
