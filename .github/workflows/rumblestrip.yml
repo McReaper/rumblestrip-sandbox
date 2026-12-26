@@ -30,7 +30,7 @@ jobs:
       statuses: write # the owner's approval
       actions: read # the gates' results
       id-token: write # Rumblestrip's version, read from the job's token
-    uses: McReaper/rumblestrip-go/.github/workflows/rumblestrip-check.yml@d12ff82085d8e3de1a8a3e86c76db2a2fa1ab9f1 # v0.10.1-0.20261226104556-d12ff82085d8
+    uses: McReaper/rumblestrip-go/.github/workflows/rumblestrip-check.yml@d12ff82085d8715763b1a99b71f8e6976a3ae9b9 # v0.10.1-0.20261226104556-d12ff82085d8
     with:
       owner: McReaper
       # The updates App's bot: its pull requests are dependency updates.
