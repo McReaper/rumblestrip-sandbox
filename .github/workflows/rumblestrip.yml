@@ -2,9 +2,9 @@ name: Rumblestrip
 
 # Rumblestrip's merge check, review sheet and merge, at the Rumblestrip commit the uses
 # line pins: rumblestrip-check.yml reads it from the job's token, so this is the
-# one pin, with rumblestrip-approval.yml's, and Dependabot moves both. The merge is
-# the App's whose Client ID and key rumblestrip init github stored as the
-# repository's secrets.
+# one pin, with rumblestrip-approval.yml's and rumblestrip-renovate.yml's, and
+# Renovate moves all three. The merge is the App's whose Client ID and key
+# rumblestrip init github stored as the repository's secrets.
 
 on:
   pull_request:
@@ -30,9 +30,11 @@ jobs:
       statuses: write # the owner's approval
       actions: read # the gates' results
       id-token: write # Rumblestrip's version, read from the job's token
-    uses: McReaper/rumblestrip-go/.github/workflows/rumblestrip-check.yml@a60e478309fe390c1a4b71587efa0adbd8d57440 # v0.8.3-0.20261223122959-a60e478309fe
+    uses: McReaper/rumblestrip-go/.github/workflows/rumblestrip-check.yml@d12ff82085d8e3de1a8a3e86c76db2a2fa1ab9f1 # v0.10.1-0.20261226104556-d12ff82085d8
     with:
       owner: McReaper
+      # The updates App's bot: its pull requests are dependency updates.
+      updates-bot: rumblestrip-updates[bot]
     secrets:
       # The App Rumblestrip merges as, which rumblestrip init github gives the repository.
       RUMBLESTRIP_APP_CLIENT_ID: ${{ secrets.RUMBLESTRIP_APP_CLIENT_ID }}
