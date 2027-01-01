@@ -14,8 +14,8 @@ const (
 )
 
 type Args struct {
-	Limit *int    `json:"limit,omitempty" jsonschema:"how many notes to return, the pinned ones first, then newest first: 1 to 100, 20 if not given"`
-	Tag   *string `json:"tag,omitempty" jsonschema:"only the notes with this tag, whatever its case; every note if not given"`
+	Limit *op.Limit `json:"limit,omitempty" jsonschema:"how many notes to return, the pinned ones first, then newest first: 1 to 100, 20 if not given"`
+	Tag   *string   `json:"tag,omitempty" jsonschema:"only the notes with this tag, whatever its case; every note if not given"`
 }
 
 type Item struct {
@@ -46,13 +46,13 @@ func (l *List) Op() op.Op[Args, Out] {
 		Name:        "list_notes",
 		Description: "Lists the notes, the pinned ones first, then the newest: their ids, titles, tags and whether they are pinned; with a tag, only the notes that have it.",
 		Effect:      op.ReadOnly,
-		Example:     &Args{Limit: new(5), Tag: new("food")},
+		Example:     &Args{Limit: new(op.Limit(defaultLimit)), Tag: new("food")},
 		Run:         l.Run,
 	}
 }
 
 func (l *List) Run(ctx context.Context, args Args) (Out, error) {
-	limit, err := op.Limit(args.Limit, defaultLimit, maxLimit)
+	limit, err := args.Limit.Within(defaultLimit, maxLimit)
 	if err != nil {
 		return Out{}, err
 	}
