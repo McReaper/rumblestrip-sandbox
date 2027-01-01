@@ -2,13 +2,13 @@
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "extraKnownMarketplaces": {
     "rumblestrip-go": {
-      "source": { "source": "github", "repo": "McReaper/rumblestrip-go" },
+      "source": { "source": "github", "repo": "McReaper/rumblestrip-go", "ref": "c7adfe9311193f0cf04e165622c520c556ad6877" },
       "autoUpdate": true
     }
   },
   "enabledPlugins": { "rumblestrip@rumblestrip-go": true },
   "attribution": {
-    "commit": "Co-authored-by: McReaper <39692952+McReaper@users.noreply.github.com>\nBuilt-with: Rumblestrip <https://github.com/McReaper/rumblestrip-go>",
+    "commit": "Co-authored-by: McReaper <39692952+McReaper@users.noreply.github.com>\nBuilt-with: Rumblestrip v0.10.1-0.20270101174038-c7adfe931119 <https://github.com/McReaper/rumblestrip-go>",
     "pr": "🛣️ Built with [Rumblestrip](https://github.com/McReaper/rumblestrip-go)",
     "sessionUrl": false
   },
@@ -24,7 +24,8 @@
       "Bash(gh pr merge *)",
       "Bash(gh stack merge *)",
       "Bash(gh api * rulesets *)",
-      "Edit(./.rumblestrip/**)",
+      "Edit(./.rumblestrip/app.json)",
+      "Edit(./.rumblestrip/reread.jsonl)",
       "Edit(./.github/**)",
       "Edit(./.claude/**)"
     ]

@@ -1,0 +1,22 @@
+name: Rumblestrip updates
+
+# Renovate, every night, as the owner's updates App: it reads renovate.json
+# and opens a pull request for each group of updates. It runs at the
+# Rumblestrip commit the uses line pins, which moves with rumblestrip.yml's
+# in one pull request. The App's Client ID and key are the secrets
+# rumblestrip init github stored.
+
+on:
+  schedule:
+    - cron: "41 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  renovate:
+    name: Renovate
+    uses: McReaper/rumblestrip-go/.github/workflows/rumblestrip-renovate.yml@c7adfe9311193f0cf04e165622c520c556ad6877 # v0.10.1-0.20270101174038-c7adfe931119
+    secrets:
+      RENOVATE_APP_CLIENT_ID: ${{ secrets.RENOVATE_APP_CLIENT_ID }}
+      RENOVATE_APP_KEY: ${{ secrets.RENOVATE_APP_KEY }}
